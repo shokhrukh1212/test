@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tibbiy Test</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f5f6fa;
+    --surface: #ffffff;
+    --surface2: #f0f2f8;
+    --border: #e2e5f0;
+    --text: #1a1d2e;
+    --muted: #8890b0;
+    --accent: #4f7cff;
+    --correct: #16a34a;
+    --wrong: #dc2626;
+    --correct-bg: rgba(22,163,74,.10);
+    --wrong-bg: rgba(220,38,38,.10);
+    --radius: 14px;
+  }
+
+  body {
+    font-family: 'Manrope', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 60px;
+  }
+
+  #confetti-canvas {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .app { width: 100%; max-width: 680px; }
+
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+    padding: 14px 20px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+  }
+  .score-badge {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .progress-wrap {
+    flex: 1;
+    margin: 0 20px;
+  }
+  .progress-bar {
+    height: 6px;
+    background: var(--border);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), #7c5cff);
+    border-radius: 99px;
+    transition: width .4s ease;
+  }
+  .q-counter {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  /* Card */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 32px 32px 28px;
+    animation: slideIn .3s ease;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .q-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+  .q-text {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.55;
+    margin-bottom: 28px;
+    color: var(--text);
+  }
+
+  /* Options */
+  .options { display: flex; flex-direction: column; gap: 10px; }
+
+  .option {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    border: 1.5px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: border-color .18s, background .18s;
+    user-select: none;
+  }
+  .option:hover:not(.locked) { border-color: var(--accent); background: rgba(79,124,255,.08); }
+
+  .option input[type=radio] { display: none; }
+
+  .radio-circle {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: border-color .18s, background .18s;
+  }
+  .option.selected .radio-circle {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  .radio-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: white;
+    opacity: 0;
+    transition: opacity .15s;
+  }
+  .option.selected .radio-dot { opacity: 1; }
+
+  .option-text {
+    font-size: 15px;
+    font-weight: 500;
+    line-height: 1.4;
+    flex: 1;
+  }
+
+  .option-icon {
+    font-size: 18px;
+    flex-shrink: 0;
+    opacity: 0;
+    transition: opacity .2s;
+  }
+
+  /* Checked states */
+  .option.correct-answer {
+    border-color: var(--correct);
+    background: var(--correct-bg);
+  }
+  .option.correct-answer .radio-circle {
+    border-color: var(--correct);
+    background: var(--correct);
+  }
+  .option.correct-answer .option-icon { opacity: 1; }
+
+  .option.wrong-answer {
+    border-color: var(--wrong);
+    background: var(--wrong-bg);
+  }
+  .option.wrong-answer .radio-circle {
+    border-color: var(--wrong);
+    background: var(--wrong);
+  }
+  .option.wrong-answer .option-text { text-decoration: line-through; color: var(--wrong); }
+  .option.wrong-answer .option-icon { opacity: 1; }
+
+  .option.locked { cursor: default; pointer-events: none; }
+  .option.locked:not(.correct-answer):not(.wrong-answer) { opacity: .45; }
+
+  /* Button */
+  .btn-row { margin-top: 28px; display: flex; justify-content: flex-end; }
+  .btn {
+    padding: 13px 32px;
+    border-radius: 10px;
+    border: none;
+    font-family: 'Manrope', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .15s, opacity .15s;
+    background: linear-gradient(135deg, var(--accent) 0%, #7c5cff 100%);
+    color: white;
+    letter-spacing: .02em;
+  }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  .btn:not(:disabled):hover { transform: translateY(-1px); opacity: .9; }
+  .btn:not(:disabled):active { transform: translateY(0); }
+
+  /* Result screen */
+  .result-screen {
+    text-align: center;
+    padding: 40px 32px;
+    animation: slideIn .4s ease;
+  }
+  .result-emoji { font-size: 64px; margin-bottom: 20px; display: block; }
+  .result-title { font-size: 26px; font-weight: 800; margin-bottom: 8px; }
+  .result-sub { font-size: 16px; color: var(--muted); margin-bottom: 32px; font-weight: 500; }
+  .result-stats {
+    display: flex;
+    gap: 16px;
+    justify-content: center;
+    margin-bottom: 36px;
+    flex-wrap: wrap;
+  }
+  .stat-box {
+    flex: 1; min-width: 120px;
+    padding: 18px 20px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: var(--surface2);
+  }
+  .stat-num { font-size: 32px; font-weight: 800; }
+  .stat-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-top: 4px; text-transform: uppercase; letter-spacing: .08em; }
+  .stat-box.green .stat-num { color: var(--correct); }
+  .stat-box.red .stat-num { color: var(--wrong); }
+  .stat-box.blue .stat-num { color: var(--accent); }
+
+  .result-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn-outline {
+    padding: 13px 28px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border);
+    font-family: 'Manrope', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--surface2);
+    color: var(--text);
+    transition: border-color .15s, transform .15s;
+  }
+  .btn-outline:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .btn-outline:active { transform: translateY(0); }
+
+  .retry-badge {
+    display: inline-block;
+    background: var(--wrong);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 99px;
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+
+  @media (max-width: 520px) {
+    .card { padding: 24px 20px 20px; }
+    .q-text { font-size: 16px; }
+    .option-text { font-size: 14px; }
+    .header { padding: 12px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="confetti-canvas"></canvas>
+
+<div class="app">
+  <div id="quiz-header" class="header" style="display:none">
+    <div class="score-badge" id="score-text">0/0 to'g'ri</div>
+    <div class="progress-wrap">
+      <div class="progress-bar"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+    <div class="q-counter" id="q-counter">1 / 1</div>
+  </div>
+
+  <div id="card-wrap"></div>
+</div>
+
+<script>
+/* ===================== QUESTION DATA =====================
+   Format: qo'shish uchun faqat shu qismni o'zgartiring:
+   ?Savol matni
+   +To'g'ri javob
+   =Noto'g'ri javob 1
+   =Noto'g'ri javob 2
+   =Noto'g'ri javob 3
+   ========================================================= */
+const QUESTIONS_DATA = `
+?Xirurgik anatomiya fanini o'rganish predmeti nima?
++patologik sharoitda organ va uning atrofidagi shakllanishlarning morfologiyasi
+=organlarning tuzilishi va joylashuvidagi o'zgarishlar
+=a'zolarning kattaligi, shakli va joylashishidagi yosh farqlari
+=odam tanasining alohida sohalarining morfologik tuzilishi
+
+?Yosh anatomiyasini o'rganish nimani o'rganadi?
++organlarning kattaligi, shakli va joylashishidagi yosh farqlari
+=patologik sharoitda organni o'rab turgan anatomik shakllanishlar
+=a'zolarning tuzilishi va joylashuvidagi o'zgarishlar
+=odam tanasining organlari va tizimlari alohida
+
+?Operativ jarrohlik nimani o'rganadi?
++jarrohlik operatsiyalarining turlari va texnikasi
+=anatomik shakllanishlarning suyak skeletiga munosabati
+=anatomik shakllanishlarning organizm va uning hududlari bilan aloqasi
+=jarrohlik operatsiyalarining turlari va nomlari
+
+?Palliativ operatsiyalar deb nimaga aytiladi?
++bemorning ahvolini vaqtincha yengillashtirish
+=qisqa vaqtga tejash imkonini beradi
+=darhol bajarilishini talab qiladi
+=tashxisni aniqlashtirishga qaratilgan
+
+?Radikal jarrohlik nima?
++patologik fokusni butunlay yo'q qiladigan jarrohlik
+=bir vaqtning o'zida bajariladigan operatsiya
+=og'riqni yo'qotish uchun jarrohlik
+=patologik simptomlarni bartaraf etishga qaratilgan operatsiya
+
+?Uzluksiz tikuvlarning kamchiligi nima?
++tikuv sohasida qon aylanishining yomonligi
+=nuqsonlar va yaralarning oqish bilan yopilishi
+=qo'llash qiyinligi
+=sekin bajarilish
+
+?Gemostatik asboblarga quyidagilardan qaysi biri kiradi?
++Billrot qisqichi
+=Fedorov qisqichi
+=forseps
+=Doyenning raspatori
+
+?Gemostatik asbob nima?
++Chivin
+=Fedorov qisqichi
+=Doyenning raspatori
+=Farabeufning raspatori
+
+?Yordamchi vositalarga quyidagilar kiradi?
++forseps
+=Fedorov qisqichi
+=disektor
+=Doyenning raspatori
+
+?Yordamchi vosita nima?
++anatomik pinset
+=Fedorov qisqichi
+=Doyenning raspatori
+=Farabeufning raspatori
+
+?Matolarni birlashtirish uchun asbob?
++Hegar igna ushlagichi
+=disektor
+=Doyenning raspatori
+=Farabeufning raspatori
+
+?Maxsus vositalarga quyidagilar kiradi?
++ginekologik qisqich
+=forseps
+=chivin
+=Billrot qisqichi
+
+?Maxsus vosita nima?
++suyak qisqichlari
+=forseps
+=chivin
+=Farabeuf ilgagi
+
+?Maxsus vositani tanlang?
++Volkmanning qoshig'i
+=forseps
+=Billrot qisqichi
+=Farabeuf ilgagi
+
+?Bosh suyagining sinishi bilan kechadigan travmada qaysi qatlamlar ko'proq shikastlanadi?
++ichki ixcham plastinka
+=tashqi ixcham plastinka
+=barcha qatlamlar
+=shimgichli modda
+
+?Kronlayn-Bryusova diagrammasi bo'yicha o'rta meningeal arteriyaning asosiy novdasi qaysi nuqtada proyeksiyalangan?
++old vertikal va pastki gorizontal kesishgan joyda
+=old vertikal va yuqori gorizontal kesishgan joyda
+=orqa vertikal va yuqori gorizontal kesishgan joyda
+=o'rta vertikal va pastki gorizontal kesishgan joyda
+
+?Frontal-parietal-oksipital mintaqa qatlamlarini ayting?
++teri, teri osti to'qimasi, mushak-aponevrotik qavat, subgaleal to'qima, periosteum, subperiostal to'qima, suyak
+=teri, teri osti to'qimasi, mushak aponevrotik qatlam, periosteum
+=teri, mushak aponevrotik qatlam, teri osti to'qimasi, periosteum, suyak
+=teri, teri osti to'qimasi, subgaleal to'qima, mushak aponevrotik qatlam, periosteum, subperiostal to'qima, suyak
+
+?O'rta otitda yiring mastoid jarayoni orqali qaysi teshikka kiradi?
++antrumda aditas
+=porus acusticus internus
+=porus acusticus externus
+=jugular teshigi
+
+?Mastoid jarayonining trefinatsiyasi qo'llanilganda qaysi asbob ishlatiladi?
++Vojacekning keskisi
+=Jigli ko'rdi
+=oval jag'lari bo'lgan nippers
+=bahor
+
+?Bosh terisining yumshoq to'qimalari shikastlanganda kuchli qon ketishning sababi nima?
++tomir devorining teri osti yog' to'qimalarining biriktiruvchi to'qima ko'priklari bilan birlashishi
+=teri osti to'qimasida yirik qon tomirlarining mavjudligi
+=teri osti yog' to'qimalarida qon tomirlari tarmog'ining shakllanishi
+=bosh terisining yuzaki tomirlari va dura materning venoz sinuslari o'rtasida bog'lanish mavjudligi
+
+?Plevra bo'shlig'ining ponksiyoni nima uchun qovurg'aning yuqori qirrasi bo'ylab amalga oshiriladi?
++interkostal neyrovaskulyar to'plamga zarar etkazish ehtimoli tufayli
+=pnevmotoraks ehtimoli tufayli
+=qovurg'alararo mushaklarning shikastlanish ehtimoli tufayli
+=periosteumning strukturaviy xususiyatlari tufayli
+
+?Suyuqlikni olib tashlash uchun plevra bo'shlig'iga ponksiyonni qaysi joyda o'tkazish maqsadga muvofiq?
++linea axillaris posterior bo'ylab VIII-IX qovurg'alararo bo'shliqda
+=linea mediaclavicularis bo'ylab 2-qovurg'alararo bo'shliqda
+=IV qovurg'alararo bo'shliqda linea axillaris anterior bo'ylab
+=linea skapularis bo'ylab X qovurg'alararo bo'shliqda
+
+?Plevra bo'shlig'idan havo chiqarish uchun ponksiyonni qaysi joyda bajarish maqsadga muvofiq?
++mediaclavicularis linea bo'ylab II-III qovurg'alararo bo'shliqda
+=IV qovurg'alararo bo'shliqda linea axillaris anterior bo'ylab
+=linea axillaris posterior bo'ylab VIII-IX qovurg'alararo bo'shliqda
+=linea skapularis bo'ylab IX qovurg'alararo bo'shliqda
+
+?Qalqonsimon bezni rezektsiya qilishda qaysi nerv zararlanishi mumkin?
++n.laryngeus recurrens
+=truncus sympathicus
+=n.vagus
+=n.phrenicus
+
+?Traxeostomiya paytida traxeyani ochib, kanülni kiritgandan so'ng havo o'tmasa, qanday xato yo'l qo'yilgan?
++shilliq osti qavatiga kanülni kiritish
+=qizilo'ngachning shikastlanishi
+=ovoz paychalarining shikastlanishi
+=past traxeostomiyani joylashtirish
+
+?Tashqi uyqu arteriyasi bog'langanda miyaning qon ta'minoti buziladimi?
++buzilmaydi
+=buziladi
+=qisman buziladi
+=faqat frontal lobning qon ta'minoti buziladi
+
+?Frenik simptomini aniqlash qayerda kerak?
++Musculus sternocleidomastoideus dextrum oyoqlari orasida
+=to'sh suyagining bo'yinbog'i sohasida klavikula va mushak hosil qilgan burchakda
+=yoqa suyagining o'rtasidan 3 sm balandlikda
+=musculusning orqa chetining o'rtasida
+
+?Pirogov uchburchagi ichida til arteriyasini ochish uchun qaysi mushakni uzoqlashtirish kerak?
++m.hyoglossus
+=m.mylohyoideus
+=m.digastricus
+=m.stemocleidomastoideus
+
+?N.I.Pirogovning venoz burchagini qaysi venalar tashkil qiladi?
++v.subclavia, v.jugularis interna
+=v.jugularis interna, v.jugularis externa
+=v.subclavia, v.jugularis externa
+=v.jugularis externa, v.jugularis anterior
+
+?Spatium antescalenum orqali nima o'tadi?
++n.phrenicus
+=plexus brachialis
+=a.subclavia
+=a.transversa colli
+`.trim();
+
+/* ===================== PARSER ===================== */
+function parseQuestions(raw) {
+  const blocks = raw.split(/\n\s*\n/).filter(b => b.trim());
+  const qs = [];
+  for (const block of blocks) {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean);
+    let question = null, correct = null, options = [];
+    for (const line of lines) {
+      if (line.startsWith('?')) { question = line.slice(1).trim(); }
+      else if (line.startsWith('+')) { correct = line.slice(1).trim(); options.push({ text: line.slice(1).trim(), correct: true }); }
+      else if (line.startsWith('=')) { options.push({ text: line.slice(1).trim(), correct: false }); }
+    }
+    if (question && correct && options.length >= 2) qs.push({ question, options });
+  }
+  return qs;
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* ===================== STATE ===================== */
+let allQuestions = [];
+let queue = [];       // current question queue (shuffled)
+let currentIdx = 0;
+let correctCount = 0;
+let answeredCount = 0;
+let wrongQuestions = []; // {question, options} objects that were answered incorrectly
+let isRetryMode = false;
+let checked = false;
+let selectedOption = null;
+
+/* ===================== CONFETTI ===================== */
+const canvas = document.getElementById('confetti-canvas');
+const ctx = canvas.getContext('2d');
+let particles = [];
+let animFrame = null;
+let confettiEndTime = 0;
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+function launchConfetti() {
+  particles = [];
+  const count = 220;
+  const colors = ['#4f7cff','#22c55e','#f59e0b','#ec4899','#7c5cff','#06b6d4','#ff6b6b','#ffd93d','#a8ff78'];
+  for (let i = 0; i < count; i++) {
+    const side = Math.random() < 0.5 ? 'left' : 'right';
+    particles.push({
+      x: side === 'left' ? Math.random() * window.innerWidth * 0.3 : window.innerWidth * 0.7 + Math.random() * window.innerWidth * 0.3,
+      y: Math.random() * window.innerHeight * 0.4 - window.innerHeight * 0.2,
+      vx: (Math.random() - 0.5) * 8,
+      vy: Math.random() * -14 - 4,
+      ax: 0,
+      ay: 0.35,
+      size: Math.random() * 9 + 5,
+      color: colors[Math.floor(Math.random() * colors.length)],
+      rot: Math.random() * 360,
+      rotV: (Math.random() - 0.5) * 8,
+      shape: Math.random() < 0.5 ? 'rect' : 'circle',
+      opacity: 1,
+      wobble: Math.random() * Math.PI * 2,
+      wobbleSpeed: Math.random() * 0.1 + 0.05
+    });
+  }
+  confettiEndTime = Date.now() + 3200;
+  if (animFrame) cancelAnimationFrame(animFrame);
+  animateConfetti();
+}
+
+function animateConfetti() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const now = Date.now();
+  const remaining = confettiEndTime - now;
+
+  particles.forEach(p => {
+    p.wobble += p.wobbleSpeed;
+    p.vx += p.ax + Math.sin(p.wobble) * 0.3;
+    p.vy += p.ay;
+    p.x += p.vx;
+    p.y += p.vy;
+    p.rot += p.rotV;
+    if (remaining < 800) p.opacity = Math.max(0, remaining / 800);
+
+    ctx.save();
+    ctx.globalAlpha = p.opacity;
+    ctx.translate(p.x, p.y);
+    ctx.rotate(p.rot * Math.PI / 180);
+    ctx.fillStyle = p.color;
+    if (p.shape === 'rect') {
+      ctx.fillRect(-p.size / 2, -p.size * 0.4, p.size, p.size * 0.8);
+    } else {
+      ctx.beginPath();
+      ctx.arc(0, 0, p.size * 0.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  });
+
+  particles = particles.filter(p => p.y < canvas.height + 60 && p.opacity > 0.01);
+
+  if (particles.length > 0 || remaining > 0) {
+    animFrame = requestAnimationFrame(animateConfetti);
+  } else {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+}
+
+/* ===================== RENDER ===================== */
+function renderQuestion() {
+  const q = queue[currentIdx];
+  const shuffledOptions = shuffle(q.options);
+  checked = false;
+  selectedOption = null;
+
+  const total = queue.length;
+  const pct = Math.round((currentIdx / total) * 100);
+
+  document.getElementById('quiz-header').style.display = 'flex';
+  document.getElementById('score-text').textContent = `${correctCount}/${answeredCount} to'g'ri`;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('q-counter').textContent = `${currentIdx + 1} / ${total}`;
+
+  const html = `
+    <div class="card">
+      <div class="q-label">${currentIdx + 1}–savol</div>
+      <div class="q-text">${escHtml(q.question)}</div>
+      <div class="options" id="options-wrap">
+        ${shuffledOptions.map((opt, i) => `
+          <label class="option" id="opt-${i}" data-correct="${opt.correct}" onclick="selectOption(${i}, this)">
+            <input type="radio" name="answer" value="${i}">
+            <div class="radio-circle"><div class="radio-dot"></div></div>
+            <span class="option-text">${escHtml(opt.text)}</span>
+            <span class="option-icon" id="icon-${i}"></span>
+          </label>
+        `).join('')}
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="action-btn" onclick="handleAction()" disabled>Tekshirish</button>
+      </div>
+    </div>`;
+  document.getElementById('card-wrap').innerHTML = html;
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function selectOption(idx, el) {
+  if (checked) return;
+  document.querySelectorAll('.option').forEach(o => o.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedOption = idx;
+  document.getElementById('action-btn').disabled = false;
+}
+
+function handleAction() {
+  if (!checked) {
+    doCheck();
+  } else {
+    nextQuestion();
+  }
+}
+
+function doCheck() {
+  checked = true;
+  answeredCount++;
+  const opts = document.querySelectorAll('.option');
+  let isCorrect = false;
+
+  opts.forEach((opt, i) => {
+    opt.classList.add('locked');
+    const correct = opt.dataset.correct === 'true';
+    const icon = document.getElementById(`icon-${i}`);
+
+    if (i === selectedOption && correct) {
+      opt.classList.add('correct-answer');
+      icon.textContent = '✅';
+      isCorrect = true;
+    } else if (i === selectedOption && !correct) {
+      opt.classList.add('wrong-answer');
+      icon.textContent = '❌';
+    } else if (correct) {
+      opt.classList.add('correct-answer');
+      icon.textContent = '✅';
+    }
+  });
+
+  if (isCorrect) {
+    correctCount++;
+    launchConfetti();
+  } else {
+    wrongQuestions.push(queue[currentIdx]);
+  }
+
+  document.getElementById('score-text').textContent = `${correctCount}/${answeredCount} to'g'ri`;
+  document.getElementById('action-btn').textContent = currentIdx + 1 < queue.length ? 'Keyingisi →' : 'Natija';
+}
+
+function nextQuestion() {
+  currentIdx++;
+  if (currentIdx >= queue.length) {
+    showResult();
+  } else {
+    renderQuestion();
+  }
+}
+
+/* ===================== RESULT ===================== */
+function showResult() {
+  document.getElementById('quiz-header').style.display = 'none';
+  const pct = Math.round((correctCount / answeredCount) * 100);
+  let emoji = '🎉', title = 'Ajoyib!';
+  if (pct < 50) { emoji = '📚'; title = 'Ko\'proq o\'qish kerak'; }
+  else if (pct < 70) { emoji = '👍'; title = 'Yaxshi natija!'; }
+  else if (pct < 90) { emoji = '🌟'; title = 'Zo\'r!'; }
+
+  const retryLabel = isRetryMode ? 'Xatolarni qayta' : 'Xatolarni qayta ishlash';
+
+  document.getElementById('card-wrap').innerHTML = `
+    <div class="card result-screen">
+      <span class="result-emoji">${emoji}</span>
+      <div class="result-title">${title}</div>
+      <div class="result-sub">${isRetryMode ? 'Xatolar bo\'yicha test yakunlandi' : 'Test yakunlandi'}</div>
+      <div class="result-stats">
+        <div class="stat-box green">
+          <div class="stat-num">${correctCount}</div>
+          <div class="stat-label">To'g'ri</div>
+        </div>
+        <div class="stat-box red">
+          <div class="stat-num">${answeredCount - correctCount}</div>
+          <div class="stat-label">Xato</div>
+        </div>
+        <div class="stat-box blue">
+          <div class="stat-num">${pct}%</div>
+          <div class="stat-label">Natija</div>
+        </div>
+      </div>
+      <div class="result-btns">
+        <button class="btn-outline" onclick="startFull()">🔄 Qayta boshlash</button>
+        ${wrongQuestions.length > 0
+          ? `<button class="btn" onclick="startRetry()">${retryLabel}<span class="retry-badge">${wrongQuestions.length}</span></button>`
+          : ''}
+      </div>
+    </div>`;
+}
+
+function startFull() {
+  isRetryMode = false;
+  wrongQuestions = [];
+  correctCount = 0;
+  answeredCount = 0;
+  currentIdx = 0;
+  queue = shuffle(allQuestions);
+  renderQuestion();
+}
+
+function startRetry() {
+  isRetryMode = true;
+  queue = shuffle([...wrongQuestions]);
+  wrongQuestions = [];
+  correctCount = 0;
+  answeredCount = 0;
+  currentIdx = 0;
+  renderQuestion();
+}
+
+/* ===================== INIT ===================== */
+allQuestions = parseQuestions(QUESTIONS_DATA);
+queue = shuffle(allQuestions);
+renderQuestion();
+</script>
+</body>
+</html>
